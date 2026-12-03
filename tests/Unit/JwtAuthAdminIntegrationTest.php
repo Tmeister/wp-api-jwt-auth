@@ -17,6 +17,13 @@ class JwtAuthAdminIntegrationTest extends TestCase {
         $this->admin = new Jwt_Auth_Admin($this->plugin_name, $this->version);
     }
 
+    protected function tearDown(): void {
+        // Reset the script queue and admin screen used by the notice tests.
+        $GLOBALS['wp_scripts'] = null;
+        $GLOBALS['current_screen'] = null;
+        parent::tearDown();
+    }
+
     public function test_constructor_creates_admin_instance() {
         $this->assertInstanceOf(Jwt_Auth_Admin::class, $this->admin);
     }
@@ -332,5 +339,42 @@ class JwtAuthAdminIntegrationTest extends TestCase {
         $response = $this->admin->handle_survey_dismissal($request);
         $this->assertInstanceOf(WP_Error::class, $response);
         $this->assertEquals('jwt_auth_method_not_allowed', $response->get_error_code());
+    }
+
+    public function test_notice_dismissal_script_is_enqueued_without_wp_util() {
+        $user = $this->createTestUser(['role' => 'administrator']);
+        wp_set_current_user($user->ID);
+        set_current_screen('options-general');
+        delete_option('jwt_auth_dismissed_notices');
+        $GLOBALS['wp_scripts'] = null;
+
+        ob_start();
+        $this->admin->display_all_notices();
+        $notices = ob_get_clean();
+
+        $this->assertStringContainsString('data-notice-id="jwt_auth_welcome"', $notices);
+        $this->assertFalse(wp_script_is('wp-util', 'enqueued'));
+        $this->assertTrue(wp_script_is('jwt-auth-notices', 'enqueued'));
+
+        ob_start();
+        wp_print_footer_scripts();
+        $footer = ob_get_clean();
+
+        $this->assertStringContainsString('jwt-auth/v1/admin/notices/dismiss', $footer);
+    }
+
+    public function test_notice_dismissal_script_is_not_enqueued_once_dismissed() {
+        $user = $this->createTestUser(['role' => 'administrator']);
+        wp_set_current_user($user->ID);
+        set_current_screen('options-general');
+        update_option('jwt_auth_dismissed_notices', ['jwt_auth_welcome']);
+        $GLOBALS['wp_scripts'] = null;
+
+        ob_start();
+        $this->admin->display_all_notices();
+        $notices = ob_get_clean();
+
+        $this->assertSame('', trim($notices));
+        $this->assertFalse(wp_script_is('jwt-auth-notices', 'enqueued'));
     }
 }
