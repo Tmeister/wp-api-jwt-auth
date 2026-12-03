@@ -761,7 +761,13 @@ class Jwt_Auth_Admin
         });
         ";
 
-        wp_add_inline_script('wp-util', $script);
+        // Attach the script to our own footer handle instead of 'wp-util', which
+        // is not loaded on every admin page and may already have been printed
+        // by the time admin_notices runs.
+        $handle = $this->plugin_name.'-notices';
+        wp_register_script($handle, false, [], $this->version, true);
+        wp_enqueue_script($handle);
+        wp_add_inline_script($handle, $script);
     }
 
     /**
