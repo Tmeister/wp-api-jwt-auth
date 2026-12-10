@@ -135,8 +135,14 @@ class Jwt_Auth_Public {
 				]
 			);
 		}
-		/** Try to authenticate the user with the passed credentials*/
-		$user = wp_authenticate( $username, $password );
+		/**
+		 * Try to authenticate the user with the passed credentials.
+		 *
+		 * REST params are unslashed, but wp_authenticate() expects the
+		 * password slashed, like wp_signon() passes it from $_POST.
+		 * Without this, passwords with quotes or backslashes fail.
+		 */
+		$user = wp_authenticate( $username, wp_slash( $password ) );
 
 		/** If the authentication fails return an error*/
 		if ( is_wp_error( $user ) ) {
