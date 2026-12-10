@@ -76,6 +76,36 @@ class JwtAuthPublicIntegrationTest extends TestCase {
         $this->assertStringContainsString('[jwt_auth]', $result->get_error_code());
     }
 
+    public function test_generate_token_with_quotes_and_backslash_in_password() {
+        $password = 'pa"ss\'wo\\rd';
+
+        // Core forms and the REST users endpoint pass slashed data to
+        // wp_insert_user(), so the stored hash is of the slashed password.
+        $user_id = wp_insert_user(wp_slash([
+            'user_login' => 'quoteuser',
+            'user_email' => 'quoteuser@example.com',
+            'user_pass' => $password,
+        ]));
+        $this->assertIsInt($user_id);
+
+        // The login form (wp_signon() with slashed $_POST) accepts it.
+        $this->assertInstanceOf(
+            WP_User::class,
+            wp_authenticate('quoteuser', wp_slash($password))
+        );
+
+        // The REST request holds the password unslashed, as the client sent it.
+        $request = new WP_REST_Request('POST');
+        $request->set_param('username', 'quoteuser');
+        $request->set_param('password', $password);
+
+        $result = $this->public->generate_token($request);
+
+        $this->assertIsArray($result);
+        $this->assertArrayHasKey('token', $result);
+        $this->assertEquals('quoteuser@example.com', $result['user_email']);
+    }
+
     public function test_generate_token_with_secret_key_available() {
         // Since we can't easily undefine constants in tests,
         // we'll verify that tokens are generated when secret key is available
