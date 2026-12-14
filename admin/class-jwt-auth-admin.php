@@ -734,10 +734,7 @@ class Jwt_Auth_Admin
                 if (e.target.matches('.notice[data-notice-id^=\"jwt_auth_\"] .notice-dismiss')) {
                     const notice = e.target.closest('.notice[data-notice-id^=\"jwt_auth_\"]');
                     const noticeId = notice ? notice.dataset.noticeId : null;
-                    dismissNotice(noticeId, function() {
-                        // Reload page to let backend handle notice visibility
-                        window.location.reload();
-                    });
+                    dismissNotice(noticeId);
                 }
             });
 
