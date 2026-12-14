@@ -126,6 +126,29 @@ class JwtAuthAdminIntegrationTest extends TestCase {
         $this->assertTrue($data['configuration']['secret_key_configured']);
     }
 
+    public function test_notice_dismissal_script_does_not_reload_the_page() {
+        $user = $this->createTestUser(['role' => 'administrator']);
+        wp_set_current_user($user->ID);
+        set_current_screen('options-general');
+        delete_option('jwt_auth_dismissed_notices');
+        $GLOBALS['wp_scripts'] = null;
+
+        // options-general.php loads wp-util, which the script is attached to.
+        wp_enqueue_script('wp-util');
+
+        ob_start();
+        $this->admin->display_all_notices();
+        wp_print_footer_scripts();
+        $output = ob_get_clean();
+
+        $GLOBALS['wp_scripts'] = null;
+        $GLOBALS['current_screen'] = null;
+
+        $this->assertStringContainsString('jwt-auth/v1/admin/notices/dismiss', $output);
+        // Reloading would discard unsaved input in forms on the same page.
+        $this->assertStringNotContainsString('location.reload', $output);
+    }
+
     public function test_get_survey_status_for_new_user() {
         $user = $this->createTestUser();
         wp_set_current_user($user->ID);
