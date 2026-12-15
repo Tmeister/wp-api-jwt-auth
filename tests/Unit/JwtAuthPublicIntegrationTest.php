@@ -221,6 +221,33 @@ class JwtAuthPublicIntegrationTest extends TestCase {
         $this->assertTrue(is_callable([$this->public, 'add_cors_support']));
     }
 
+    /**
+     * Any plugin can boot the REST server after an admin page has started its output
+     * (e.g. rest_get_server() on admin_enqueue_scripts), so this must not call header() then.
+     */
+    public function test_cors_support_does_not_send_headers_after_output_started() {
+        if (!defined('JWT_AUTH_CORS_ENABLE')) {
+            define('JWT_AUTH_CORS_ENABLE', true);
+        }
+
+        $this->assertTrue(JWT_AUTH_CORS_ENABLE, 'Precondition: CORS support must be enabled.');
+        $this->assertTrue(headers_sent(), 'Precondition: PHPUnit output must have started.');
+
+        $warnings = [];
+        set_error_handler(function ($errno, $errstr) use (&$warnings) {
+            $warnings[] = $errstr;
+            return true;
+        }, E_WARNING);
+
+        try {
+            $this->public->add_cors_support();
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $warnings);
+    }
+
     public function test_api_routes_registration() {
         // Test that the route registration method exists and is callable
         // We can't test actual route registration outside of rest_api_init action
