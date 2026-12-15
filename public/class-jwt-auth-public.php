@@ -106,7 +106,7 @@ class Jwt_Auth_Public {
 	 */
 	public function add_cors_support() {
 		$enable_cors = defined( 'JWT_AUTH_CORS_ENABLE' ) && JWT_AUTH_CORS_ENABLE;
-		if ( $enable_cors ) {
+		if ( $enable_cors && ! headers_sent() ) {
 			$headers = apply_filters( 'jwt_auth_cors_allow_headers',
 				'Access-Control-Allow-Headers, Content-Type, Authorization' );
 			header( sprintf( 'Access-Control-Allow-Headers: %s', $headers ) );
